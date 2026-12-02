@@ -108,6 +108,14 @@ jobs:
       - name: 🔗 Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
 
+      - name: 🛠 Fix uxio_first symlink (OOS12 source bug)
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          # OnePlus official source has a broken symlink block/uxio_first -> vendor/oplus/... which is missing in public repo.
+          # Neutralize the source line so kconfig can parse defconfig.
+          sed -i 's|^source block/uxio_first/Kconfig|# source block/uxio_first/Kconfig|' block/Kconfig
+          grep -n 'uxio_first' block/Kconfig || true
+
       - name: 🪛 Extra Kernel Options
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
