@@ -108,13 +108,27 @@ jobs:
       - name: 🔗 Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
 
-      - name: 🛠 Fix uxio_first symlink (OOS12 source bug)
+      - name: 🛠 Fix broken Kconfig symlinks (OOS12 source bug)
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
-          # OnePlus official source has a broken symlink block/uxio_first -> vendor/oplus/... which is missing in public repo.
-          # Neutralize the source line so kconfig can parse defconfig.
-          sed -i 's|^source block/uxio_first/Kconfig|# source block/uxio_first/Kconfig|' block/Kconfig
-          grep -n 'uxio_first' block/Kconfig || true
+          # OnePlus official A12 source ships symlinks pointing to private/unpublished vendor dirs.
+          # Replace every broken symlink with a real dir + empty Kconfig so defconfig can parse.
+          find . -xtype l -print | while read -r link; do
+            echo "Fixing broken symlink: $link"
+            rm -f "$link"
+            mkdir -p "$link"
+            : > "$link/Kconfig"
+          done
+          # Also create placeholders for any source target still missing
+          grep -rhoE '^[[:space:]]*(source|rsource)[[:space:]]+[^#[:space:]]+' --include='Kconfig*' . 2>/dev/null | sed -E 's/^[[:space:]]*(source|rsource)[[:space:]]+//; s/"//g' | sort -u | while read -r p; do
+            case "$p" in /*) continue;; esac
+            if [ ! -e "$p" ]; then
+              mkdir -p "$(dirname "$p")"
+              : > "$p"
+              echo "placeholder: $p"
+            fi
+          done
+          echo "[+] Broken Kconfig sources patched."
 
       - name: 🪛 Extra Kernel Options
         run: |
