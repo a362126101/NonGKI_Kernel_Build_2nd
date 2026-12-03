@@ -130,6 +130,22 @@ jobs:
           done
           echo "[+] Broken Kconfig sources patched."
 
+          # ---- Disable OPlus proprietary features (private vendor sources missing) ----
+          # OnePlus public A12 source uses #ifdef OPLUS_FEATURE_* to pull in private headers
+          # (sched_assist / healthinfo / iomonitor) that are NOT published. Force those
+          # conditional blocks OFF so the compiler takes the normal/empty branch.
+          # This does NOT affect root / SUSFS / hiding.
+          grep -rl 'OPLUS_FEATURE_' --include='*.c' --include='*.h' . 2>/dev/null | while read -r f; do
+            sed -i -E 's/^([[:space:]]*)#ifdef (OPLUS_FEATURE_[A-Z0-9_]*)/\1#if 0/' "$f"
+          done
+          echo "[+] OPLUS_FEATURE_* blocks disabled"
+          # Flip CONFIG_*OPLUS* switches off in defconfig
+          DEFCONFIG="arch/arm64/configs/vendor/kona-perf_defconfig"
+          if [ -f "$DEFCONFIG" ]; then
+            sed -i -E 's/^(CONFIG_[A-Z0-9_]*OPLUS[A-Z0-9_]*)=y/\1=n/' "$DEFCONFIG"
+            echo "[+] OPlus Kconfig switches disabled"
+          fi
+
       - name: 🪛 Extra Kernel Options
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
